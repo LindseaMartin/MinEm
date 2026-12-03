@@ -107,6 +107,9 @@ const UPGRADES := {
 		"Lift runs to the Old Workings and back.",
 		"Lift runs to the Crystal Caverns and back.",
 		"Lift runs all the way to the Deep Dark."]},
+	"pet": {"name": "Mine Dog", "costs": [200], "levels": [
+		"No companion yet.",
+		"Adopt Biscuit, a mine dog who follows you and digs up little finds."]},
 }
 
 ## Some dig sites have a trait that changes how the wall plays.
@@ -184,6 +187,7 @@ const MILESTONES := [
 	{"id": "geode5", "name": "Geode Gambler", "desc": "Have 5 geodes cracked.", "stat": "geodes", "goal": 5, "reward": 60},
 	{"id": "gleam1", "name": "Something Shiny", "desc": "Find a gleaming treasure.", "stat": "gleams", "goal": 1, "reward": 100},
 	{"id": "haul1k", "name": "Big Haul", "desc": "Bring $1,000 out of a single wall.", "stat": "best_haul", "goal": 1000, "reward": 150},
+	{"id": "ng1", "name": "Second Wind", "desc": "Start a New Game+ expedition.", "stat": "ng", "goal": 1, "reward": 100},
 	{"id": "caches10", "name": "Scavenger", "desc": "Search 10 old crates.", "stat": "caches", "goal": 10, "reward": 80},
 	{"id": "pages", "name": "The Whole Story", "desc": "Find every journal page.", "stat": "pages", "goal": 8, "reward": 200},
 	{"id": "sets", "name": "Curator", "desc": "Complete every collection set.", "stat": "sets", "goal": 5, "reward": 1000},
@@ -222,6 +226,9 @@ var explored: Dictionary = {}
 var look: Dictionary = {}
 ## One-time hint bubbles already shown (id -> true).
 var hints_seen: Dictionary = {}
+## New Game+ expeditions started (each makes treasure worth more).
+var ng_plus: int = 0
+const NG_VALUE_BONUS := 0.25
 
 var _fossil_tex: Texture2D
 var _fossil_regions: Array = []
@@ -255,6 +262,7 @@ func reset() -> void:
 	explored = {}
 	look = {"name": "Prospector", "hair": 0, "skin": 0, "shirt": 0, "pants": 0, "hat": "helmet"}
 	hints_seen = {}
+	ng_plus = 0
 	_reset_today()
 	contracts = []
 	_fill_contracts()
@@ -267,6 +275,27 @@ func has_save() -> bool:
 ## Wipes progress and starts over from day 1.
 func new_game() -> void:
 	reset()
+	save_game()
+	changed.emit()
+
+
+## New Game+: start a fresh expedition in new caves. Keeps your collection,
+## milestones, stats, journal, look and tips; resets money, gear and the rest.
+## Every expedition makes treasure worth 25% more.
+func start_new_game_plus() -> void:
+	var keep := {
+		"collection": collection, "milestones_done": milestones_done, "stats": stats,
+		"journal": journal, "look": look, "hints_seen": hints_seen, "ng": ng_plus + 1,
+	}
+	reset()
+	collection = keep["collection"]
+	milestones_done = keep["milestones_done"]
+	stats = keep["stats"]
+	journal = keep["journal"]
+	look = keep["look"]
+	hints_seen = keep["hints_seen"]
+	ng_plus = keep["ng"]
+	stat_max("ng", ng_plus)
 	save_game()
 	changed.emit()
 
@@ -354,6 +383,7 @@ func item_value(item: Dictionary) -> int:
 	var base: float = float(TREASURES[item["id"]]["value"])
 	if item.get("shine", false):
 		base *= GLEAM_MULT
+	base *= 1.0 + NG_VALUE_BONUS * ng_plus
 	return int(round(base * float(CONDITIONS[int(item["cond"])]["mult"])))
 
 func rarity_of(item: Dictionary) -> int:
@@ -405,25 +435,60 @@ func _record_find(id: String) -> int:
 	changed.emit()
 	return bonus
 
-func sell(index: int) -> void:
+## `mult` lets other buyers (the peddler) pay less than Mags.
+func sell(index: int, mult: float = 1.0) -> void:
 	if index < 0 or index >= bag.size():
 		return
-	var price := sell_price(bag[index])
+	var price := int(round(sell_price(bag[index]) * mult))
 	money += price
 	bag.remove_at(index)
 	bump("earned", price)
 	save_game()
 	changed.emit()
 
-func sell_all() -> void:
+func sell_all(mult: float = 1.0) -> void:
 	var total := 0
 	for item in bag:
-		total += sell_price(item)
+		total += int(round(sell_price(item) * mult))
 	money += total
 	bag = []
 	bump("earned", total)
 	save_game()
 	changed.emit()
+
+## True for items worth keeping back: wanted today or asked for by a contract.
+func is_requested(item: Dictionary) -> bool:
+	if item["id"] == wanted:
+		return true
+	for c in contracts:
+		if item["id"] in c["ids"]:
+			return true
+	return false
+
+## Sells every Common item that nobody is asking for. Returns the money made.
+func sell_commons() -> int:
+	var total := 0
+	var keep: Array = []
+	for item in bag:
+		if rarity_of(item) == 0 and not is_requested(item):
+			total += sell_price(item)
+		else:
+			keep.append(item)
+	if total == 0:
+		return 0
+	bag = keep
+	money += total
+	bump("earned", total)
+	save_game()
+	changed.emit()
+	return total
+
+func commons_value() -> int:
+	var total := 0
+	for item in bag:
+		if rarity_of(item) == 0 and not is_requested(item):
+			total += sell_price(item)
+	return total
 
 func bag_value() -> int:
 	var total := 0
@@ -579,10 +644,11 @@ func oil_max() -> float:
 func light_radius_mult() -> float:
 	return [1.0, 1.1, 1.35][level("lantern") - 1]
 
-func refill_oil() -> bool:
-	if money < OIL_REFILL_COST or oil >= oil_max() - 0.5:
+func refill_oil(mult: float = 1.0) -> bool:
+	var cost := int(round(OIL_REFILL_COST * mult))
+	if money < cost or oil >= oil_max() - 0.5:
 		return false
-	money -= OIL_REFILL_COST
+	money -= cost
 	oil = oil_max()
 	save_game()
 	changed.emit()
@@ -704,8 +770,8 @@ func extra_sites() -> int:
 func supply_count(id: String) -> int:
 	return int(supplies.get(id, 0))
 
-func buy_supply(id: String) -> bool:
-	var cost := int(SUPPLIES[id]["cost"])
+func buy_supply(id: String, mult: float = 1.0) -> bool:
+	var cost := int(round(int(SUPPLIES[id]["cost"]) * mult))
 	if money < cost or supply_count(id) >= SUPPLY_MAX:
 		return false
 	money -= cost
@@ -774,6 +840,7 @@ func save_game() -> void:
 		"stats": stats, "milestones_done": milestones_done, "today": today,
 		"explored": _explored_for_save(),
 		"look": look, "hints_seen": hints_seen,
+		"ng_plus": ng_plus,
 		"upgrades": upgrades, "collection": collection,
 	}))
 
@@ -860,6 +927,7 @@ func load_game() -> void:
 		for key in look:
 			if saved_look.has(key):
 				look[key] = str(saved_look[key]) if key == "name" or key == "hat" else int(saved_look[key])
+	ng_plus = maxi(int(data.get("ng_plus", 0)), 0)
 	var saved_hints = data.get("hints_seen", {})
 	if typeof(saved_hints) == TYPE_DICTIONARY:
 		for key in saved_hints:

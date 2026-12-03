@@ -11,7 +11,7 @@ func _process(delta: float) -> void:
 	var f = get_parent().get("facing")
 	if f != null:
 		scale.x = -1.0 if float(f) < 0.0 else 1.0
-	if hat_id == "crown" or hat_id == "helmet":
+	if hat_id == "crown" or hat_id == "helmet" or hat_id == "goldhelm":
 		queue_redraw()
 
 
@@ -55,6 +55,13 @@ func _draw() -> void:
 			draw_rect(Rect2(2, -12, 2, 2), Color(0.2, 0.15, 0.12))
 			draw_line(Vector2(-6, -8), Vector2(-8, -5), bone.darkened(0.2), 1.0)
 			draw_line(Vector2(6, -8), Vector2(8, -5), bone.darkened(0.2), 1.0)
+		"goldhelm":
+			var gold := Color(1.0, 0.82, 0.3)
+			draw_colored_polygon(PackedVector2Array([Vector2(-6, -8), Vector2(-5, -12), Vector2(-2, -14), Vector2(2, -14), Vector2(5, -12), Vector2(6, -8)]), gold)
+			draw_rect(Rect2(-7, -9, 14, 2), gold.darkened(0.25))
+			draw_line(Vector2(-3, -13), Vector2(-1, -13), Color(1, 1, 0.9, 0.9), 1.0)
+			draw_rect(Rect2(-1.5, -13, 3, 3), Color(0.25, 0.2, 0.1))
+			draw_rect(Rect2(-1, -12.5, 2, 2), Color(0.6, 0.9, 1.0, 0.8 + 0.2 * sin(_time * 6.0)))
 		"crown":
 			var gold := Color(0.95, 0.8, 0.3)
 			draw_colored_polygon(PackedVector2Array([Vector2(-5, -9), Vector2(-5, -14), Vector2(-3, -11), Vector2(0, -15), Vector2(3, -11), Vector2(5, -14), Vector2(5, -9)]), gold)

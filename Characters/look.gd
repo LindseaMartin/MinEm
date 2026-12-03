@@ -20,6 +20,7 @@ const HATS := [
 	{"id": "tophat", "name": "Top hat", "unlock": "earn1k"},
 	{"id": "skull", "name": "Fossil helm", "unlock": "depth3"},
 	{"id": "crown", "name": "Crystal crown", "unlock": "sets"},
+	{"id": "goldhelm", "name": "Golden helmet", "unlock": "ng1"},
 ]
 
 ## The default look lives in Game.reset() (kept there to avoid a script cycle).

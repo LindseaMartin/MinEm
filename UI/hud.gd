@@ -105,6 +105,8 @@ func _refresh() -> void:
 	money_label.text = "$%d" % Game.money
 	stats_label.text = "Pack %d/%d     Day %d" % [Game.bag.size(), Game.pack_capacity(), Game.day]
 	place_label.text = "%s  -  %s" % [str(Game.look.get("name", "Prospector")), Game.depth_name()]
+	if Game.ng_plus > 0:
+		place_label.text += "  -  Expedition %d" % (Game.ng_plus + 1)
 	supplies_label.text = "Props %d   Dynamite %d   Oil flasks %d" % [
 		Game.supply_count("prop"), Game.supply_count("dynamite"), Game.supply_count("flask")]
 	_refresh_goal()

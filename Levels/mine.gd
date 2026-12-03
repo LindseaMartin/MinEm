@@ -23,6 +23,10 @@ const WardrobeScript := preload("res://UI/wardrobe.gd")
 const HintScript := preload("res://UI/hint_bubble.gd")
 const Look := preload("res://Characters/look.gd")
 const HatScript := preload("res://Characters/hat.gd")
+const PetScript := preload("res://Levels/pet.gd")
+const PickupScript := preload("res://Levels/pickup.gd")
+const PeddlerScript := preload("res://Levels/peddler.gd")
+const PeddlerShopScript := preload("res://UI/peddler_shop.gd")
 const BAT_OIL := 15.0
 const MINE_SCENE := "res://Levels/level_0.tscn"
 
@@ -92,6 +96,9 @@ var _hint_bubble = null
 var _hint_timer: float = 1.0
 var _look_material: ShaderMaterial
 var _hat
+var pet = null
+var peddler = null
+var pickups: Array = []
 
 
 func _ready() -> void:
@@ -129,6 +136,7 @@ func _ready() -> void:
 	_scan_map()
 	_place_features()
 	_spawn_spots()
+	_ensure_pet()
 	Game.set_completed.connect(_on_set_completed)
 	Game.milestone_reached.connect(_on_milestone)
 	Game.stat_max("depth", depth)
@@ -414,6 +422,20 @@ func _place_features() -> void:
 			bat.home = _cell_pos(roosts[i])
 			add_child(bat)
 
+	# Pip the peddler sets up somewhere in the deep levels on most days.
+	if depth > 0:
+		var pip_rng := RandomNumberGenerator.new()
+		pip_rng.seed = hash([Game.world_seed, Game.day, depth, "pip"])
+		if pip_rng.randf() < 0.7:
+			var options: Array = []
+			for cell in _order:
+				if int(_reach[cell]) >= 12 and cell != _far_cell:
+					options.append(cell)
+			if not options.is_empty():
+				peddler = PeddlerScript.new()
+				peddler.position = _cell_pos(options[pip_rng.randi() % options.size()])
+				add_child(peddler)
+
 	# Decorations along the cave walls.
 	if depth > 0:
 		var wall_side: Array = []
@@ -535,6 +557,7 @@ func _process(delta: float) -> void:
 	if _hint_timer <= 0.0 and not busy:
 		_hint_timer = 0.5
 		_check_hints(ppos)
+	_collect_pickups(ppos)
 	_explore_timer -= delta
 	if _explore_timer <= 0.0:
 		_explore_timer = 0.2
@@ -599,6 +622,9 @@ func _process(delta: float) -> void:
 			prompt = "[E] Climb down to %s" % Game.depth_name(depth + 1)
 		else:
 			prompt = "The shaft drops into darkness. You need a longer rope."
+	elif peddler != null and ppos.distance_to(peddler.position) < INTERACT_RANGE:
+		action = "peddler"
+		prompt = "[E] Trade with Pip"
 	elif near_cache != null:
 		action = "cache"
 		target = near_cache
@@ -634,6 +660,8 @@ func _process(delta: float) -> void:
 			else:
 				Sfx.play("deny")
 				hud.toast("Buy a longer Climbing Rope from the trader to go deeper.", Color(1.0, 0.75, 0.4))
+		"peddler":
+			_open_peddler()
 		"cache":
 			_open_cache(target)
 		"dig":
@@ -869,6 +897,7 @@ func _open_shop() -> void:
 	var shop = ShopScript.new()
 	shop.closed.connect(_close_shop.bind(shop, false))
 	shop.rest_requested.connect(_close_shop.bind(shop, true))
+	shop.new_expedition.connect(_start_expedition.bind(shop))
 	ui_layer.add_child(shop)
 
 
@@ -889,6 +918,7 @@ func _close_shop(shop, rest: bool) -> void:
 		shop.queue_free()
 		if Game.oil / Game.oil_max() >= 0.25:
 			_low_oil_warned = false  # refilled or upgraded at the shop
+		_ensure_pet()  # just adopted?
 		# Detector upgrades change how glints are shown.
 		for s in spots:
 			s.show_tier = Game.level("detector") >= 2
@@ -1078,9 +1108,98 @@ func _check_hints(ppos: Vector2) -> void:
 	if depth > 0 and ladder != null:
 		if _hint("deep", "No campfire down here. The ladder takes you back up, so keep an eye on your oil.", ladder):
 			return
+	if peddler != null and ppos.distance_to(peddler.position) < 90.0:
+		if _hint("peddler", "Pip the peddler wanders the deep levels. Pricier than Mags, but much closer.", peddler):
+			return
+	if pet != null:
+		if _hint("pet", "Biscuit sniffs out little finds now and then. Walk over the spot to pick it up.", pet):
+			return
 	if lift != null and Game.max_depth() >= 1 and ppos.distance_to(lift.position) < 70.0:
 		if _hint("lift", "The old lift. Once Mags repairs it, it saves the long climb.", lift):
 			return
 	if _time > 150.0 and Game.explored_cells(depth).size() > 200:
 		if _hint("map", "Press Tab for a map of everywhere your lantern has lit.", null):
 			return
+
+
+# ------------------------------------------------- Biscuit the mine dog
+
+func _ensure_pet() -> void:
+	if pet != null or Game.level("pet") < 2:
+		return
+	pet = PetScript.new()
+	pet.mine = self
+	pet.position = player.position + Vector2(-12, 6)
+	pet.dug_up.connect(_on_pet_dug)
+	add_child(pet)
+
+
+## A floor spot a few steps from the player for the dog to dig at, or
+## Vector2.INF if there is none.
+func pet_dig_spot() -> Vector2:
+	if _order.is_empty():
+		return Vector2.INF
+	var ppos: Vector2 = player.position
+	for attempt in 40:
+		var cell: Vector2i = _order[randi() % _order.size()]
+		var pos := _cell_pos(cell)
+		var d := pos.distance_to(ppos)
+		if d > 40.0 and d < 110.0:
+			return pos
+	return Vector2.INF
+
+
+func _on_pet_dug(at: Vector2) -> void:
+	var p = PickupScript.new()
+	var roll := randf()
+	if roll < 0.7:
+		p.kind = "coins"
+		p.amount = randi_range(5, 15) * (1 + depth)
+	elif roll < 0.9:
+		p.kind = "oil"
+		p.amount = 20
+	else:
+		p.kind = "geode"
+	p.position = at
+	add_child(p)
+	pickups.append(p)
+
+
+func _collect_pickups(ppos: Vector2) -> void:
+	for p in pickups.duplicate():
+		if ppos.distance_to(p.position) < 12.0:
+			pickups.erase(p)
+			var what: String = p.collect()
+			p.queue_free()
+			Sfx.play("coin", 1.1)
+			hud.toast("Biscuit dug up %s!" % what, Color(1.0, 0.9, 0.6))
+
+
+# ----------------------------------------------------------- Pip the peddler
+
+func _open_peddler() -> void:
+	_set_busy(true)
+	var shop = PeddlerShopScript.new()
+	ui_layer.add_child(shop)
+	await shop.closed
+	if Game.oil / Game.oil_max() >= 0.25:
+		_low_oil_warned = false
+	_set_busy(false)
+
+
+# ---------------------------------------------------------------- New Game+
+
+func _start_expedition(shop) -> void:
+	if is_instance_valid(shop):
+		shop.set_meta("closing", true)
+		shop.queue_free()
+	Sfx.play("fanfare")
+	await transitioner.cover(1.2)
+	Game.start_new_game_plus()
+	Game.depth = 0
+	Game.transition_in = true
+	Game.pending_messages = [
+		["Expedition %d begins. Treasure is worth +%d%% now." % [Game.ng_plus + 1, int(round(Game.ng_plus * Game.NG_VALUE_BONUS * 100.0))], Color(1.0, 0.85, 0.45)],
+		["New caves, new seams. Your collection and milestones came with you.", Color(0.8, 0.85, 1.0)],
+	]
+	get_tree().change_scene_to_file(MINE_SCENE)

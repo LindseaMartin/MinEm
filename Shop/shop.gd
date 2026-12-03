@@ -4,9 +4,12 @@ extends Control
 
 signal closed
 signal rest_requested
+## The player chose to start a New Game+ expedition.
+signal new_expedition
 
 const IconScript := preload("res://UI/treasure_icon.gd")
 const FloatScript := preload("res://UI/float_text.gd")
+const ChoiceScript := preload("res://UI/choice_popup.gd")
 const UiTheme := preload("res://UI/ui_theme.gd")
 const WIDE := 820.0   # width for wrapped text inside the window
 const TRADER := "Mags"
@@ -33,6 +36,7 @@ const TIPS := [
 var money_label: Label
 var sell_list: VBoxContainer
 var sell_all_button: Button
+var sell_commons_button: Button
 var upgrade_list: VBoxContainer
 var collection_grid: GridContainer
 var collection_label: Label
@@ -106,9 +110,18 @@ func _ready() -> void:
 	result_label = Label.new()
 	result_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
 	sell_tab.add_child(result_label)
+	var sell_buttons := HBoxContainer.new()
+	sell_buttons.add_theme_constant_override("separation", 8)
+	sell_tab.add_child(sell_buttons)
+	sell_commons_button = Button.new()
+	sell_commons_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sell_commons_button.tooltip_text = "Sells Common items that aren't wanted today or needed for a contract."
+	sell_commons_button.pressed.connect(_sell_commons)
+	sell_buttons.add_child(sell_commons_button)
 	sell_all_button = Button.new()
+	sell_all_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell_all_button.pressed.connect(_sell_all)
-	sell_tab.add_child(sell_all_button)
+	sell_buttons.add_child(sell_all_button)
 
 	# --- Contracts
 	var con_tab := VBoxContainer.new()
@@ -172,6 +185,11 @@ func _ready() -> void:
 	rest.text = "Rest until tomorrow (refills oil, new dig sites)"
 	rest.pressed.connect(func(): rest_requested.emit())
 	footer.add_child(rest)
+	if Game.heart_found:
+		var ng := Button.new()
+		ng.text = "New expedition (New Game+)"
+		ng.pressed.connect(_ask_new_game_plus)
+		footer.add_child(ng)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer)
@@ -197,6 +215,26 @@ func _sell(index: int) -> void:
 	Sfx.play("coin", randf_range(0.95, 1.1))
 	Game.sell(index)
 	_float_money("+$%d" % price)
+
+
+func _sell_commons() -> void:
+	var total := Game.sell_commons()
+	if total > 0:
+		Sfx.play("coin")
+		_float_money("+$%d" % total)
+	else:
+		Sfx.play("deny")
+
+
+func _ask_new_game_plus() -> void:
+	var choice = ChoiceScript.new()
+	choice.title_text = "Start expedition %d? Treasure will be worth +%d%%. You keep your collection, milestones, journal and look. Money, gear and progress reset." % [Game.ng_plus + 2, int(round((Game.ng_plus + 1) * Game.NG_VALUE_BONUS * 100.0))]
+	choice.cancel_value = false
+	choice.options.append(["Begin a new expedition", true])
+	add_child(choice)
+	var go = await choice.chosen
+	if go == true:
+		new_expedition.emit()
 
 
 func _sell_all() -> void:
@@ -322,6 +360,9 @@ func refresh() -> void:
 		sell_list.add_child(row)
 	sell_all_button.text = "Sell everything ($%d)" % Game.bag_value()
 	sell_all_button.disabled = Game.bag.is_empty()
+	var commons := Game.commons_value()
+	sell_commons_button.text = "Sell commons ($%d)" % commons
+	sell_commons_button.disabled = commons <= 0
 
 	# Upgrades
 	_clear(upgrade_list)
