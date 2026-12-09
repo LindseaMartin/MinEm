@@ -285,7 +285,7 @@ public static partial class PixelArt
         return Halo(bmp, Color.FromArgb(255, 102, 224, 244), 3);
     }
 
-    static Bitmap Lantern(Color[] flameRamp = null)
+    static Bitmap Lantern(Color[] flameRamp = null, bool hollow = false)
     {
         var fl = flameRamp ?? FLAME;
         int keepWidth = OutlineWidth;
@@ -297,7 +297,8 @@ public static partial class PixelArt
         // Flame in the middle.
         var flame = NewMask(22, 44);
         Ellipse(flame, 11, 26, 2.2, 4.5);
-        for (int y = 0; y < 44; y++) for (int x = 0; x < 22; x++) if (flame[x, y]) glow.SetPixel(x, y, fl[y < 25 ? 6 : 5]);
+        if (!hollow)
+            for (int y = 0; y < 44; y++) for (int x = 0; x < 22; x++) if (flame[x, y]) glow.SetPixel(x, y, fl[y < 25 ? 6 : 5]);
 
         var metal = NewMask(22, 44);
         Ellipse(metal, 11, 5.5, 5.5, 4.5);
@@ -306,7 +307,7 @@ public static partial class PixelArt
         Poly(metal, new[] { P(4, 16), P(7, 11), P(15, 11), P(18, 16) });   // cap
         Rect(metal, 5, 15, 2, 19);                        // side bars
         Rect(metal, 15, 15, 2, 19);
-        Rect(metal, 10, 15, 2, 19);                       // middle bar
+        if (!hollow) Rect(metal, 10, 15, 2, 19);          // middle bar (left out when something lives inside)
         Rect(metal, 4, 33, 14, 5);                        // base
         Rect(metal, 5, 38, 3, 2); Rect(metal, 14, 38, 3, 2);   // feet
         var frame = ShadeMask(metal, BRONZE, 1.6, 0.5, 1.0, 9, 0.12);

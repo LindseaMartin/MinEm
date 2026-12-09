@@ -121,11 +121,20 @@ public static partial class PixelArt
     static Bitmap HauntedLantern()
     {
         var ghost = Vivid(150, 0.85, 0.35, 0.92);
-        var bmp = Lantern(ghost);
-        // A little ghost face inside the glass.
-        bmp.SetPixel(8, 22, INK); bmp.SetPixel(8, 23, INK);
-        bmp.SetPixel(13, 22, INK); bmp.SetPixel(13, 23, INK);
-        bmp.SetPixel(10, 26, INK); bmp.SetPixel(11, 26, INK); bmp.SetPixel(10, 27, INK); bmp.SetPixel(11, 27, INK);
+        var bmp = Lantern(ghost, true);
+        // A little ghost floating inside the glass, with a wavy hem.
+        var body = Vivid(150, 0.5, 0.72, 1.0);
+        var m = NewMask(22, 44);
+        Ellipse(m, 11, 21.5, 3.4, 3.8);
+        Rect(m, 8, 21, 6, 9);
+        for (int x = 8; x <= 13; x++) if (x % 2 == 1) m[x, 29] = false;
+        for (int y = 0; y < 44; y++) for (int x = 0; x < 22; x++)
+                if (m[x, y]) bmp.SetPixel(x, y, Shade(body, 0.75 - (x - 8) * 0.06 - (y - 18) * 0.015, x, y));
+        // Eyes and a surprised "o" mouth.
+        bmp.SetPixel(9, 21, INK); bmp.SetPixel(9, 22, INK);
+        bmp.SetPixel(12, 21, INK); bmp.SetPixel(12, 22, INK);
+        bmp.SetPixel(10, 25, INK); bmp.SetPixel(11, 25, INK); bmp.SetPixel(10, 26, INK); bmp.SetPixel(11, 26, INK);
+        bmp.SetPixel(9, 19, Color.White);
         return Halo(bmp, Color.FromArgb(255, 120, 255, 170), 2);
     }
 

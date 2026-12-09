@@ -499,7 +499,7 @@ func sell_commons() -> int:
 	var total := 0
 	var keep: Array = []
 	for item in bag:
-		if rarity_of(item) == 0 and not is_requested(item):
+		if rarity_of(item) == 0 and not is_requested(item) and not item.get("quirk", false):
 			total += sell_price(item)
 		else:
 			keep.append(item)
@@ -515,7 +515,7 @@ func sell_commons() -> int:
 func commons_value() -> int:
 	var total := 0
 	for item in bag:
-		if rarity_of(item) == 0 and not is_requested(item):
+		if rarity_of(item) == 0 and not is_requested(item) and not item.get("quirk", false):
 			total += sell_price(item)
 	return total
 
@@ -1017,7 +1017,7 @@ func prop_texture(name: String) -> Texture2D:
 
 ## The sprite for a treasure from Art/treasures/<id>.png (or <id>_quirky.png
 ## for its oddity twin), or null if none.
-## (Sprites are made by Tools/pixelart/make_treasures.ps1.)
+## (Sprites are made by Tools/pixelart/make_art.ps1.)
 func treasure_texture(id: String, quirk: bool = false) -> Texture2D:
 	var key := id + ("_quirky" if quirk else "")
 	if not _treasure_tex.has(key):

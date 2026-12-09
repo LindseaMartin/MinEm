@@ -117,7 +117,7 @@ func _ready() -> void:
 	sell_tab.add_child(sell_buttons)
 	sell_commons_button = Button.new()
 	sell_commons_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sell_commons_button.tooltip_text = "Sells Common items that aren't wanted today or needed for a contract."
+	sell_commons_button.tooltip_text = "Sells Common items that aren't oddities, wanted today, or needed for a contract."
 	sell_commons_button.pressed.connect(_sell_commons)
 	sell_buttons.add_child(sell_commons_button)
 	sell_all_button = Button.new()

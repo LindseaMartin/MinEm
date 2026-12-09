@@ -299,10 +299,20 @@ public static partial class PixelArt
             }
             case "rope":
             {
-                var coil = NewMask(S, S); Ellipse(coil, 8, 8.5, 6.5, 5.5); Ellipse(coil, 8, 8.5, 3.2, 2.4, false);
-                LineMask(coil, 12, 12, 15, 15, 1.6);
-                var bmp = Part(coil, ROPE, 0.55);
-                for (int i = 0; i < 16; i += 3) { if (bmp.GetPixel(i, 4).A > 0) bmp.SetPixel(i, 4, ROPE[2]); if (bmp.GetPixel(i, 13).A > 0) bmp.SetPixel(i, 13, ROPE[2]); }
+                // A coil seen from the side: three stacked loops, a loose end hanging off with a knot.
+                Bitmap bmp = null;
+                foreach (double cy in new[] { 4.0, 7.5, 11.0 })
+                {
+                    var loop = NewMask(S, S); Ellipse(loop, 7.5, cy, 6.2, 2.6); Ellipse(loop, 7.5, cy - 0.4, 3.8, 1.0, false);
+                    var part = Part(loop, ROPE, 0.6);
+                    bmp = bmp == null ? part : Over(bmp, part);
+                }
+                var tail = NewMask(S, S); LineMask(tail, 13, 11, 14, 15, 1.6);
+                Over(bmp, Part(tail, ROPE, 0.5));
+                // Twist marks so it reads as rope, not a ring.
+                for (int y = 0; y < S; y++) for (int x = 0; x < S; x++)
+                        if (bmp.GetPixel(x, y).A > 0 && bmp.GetPixel(x, y).ToArgb() != INK.ToArgb() && (x + y * 2) % 4 == 0)
+                            bmp.SetPixel(x, y, ROPE[2]);
                 return bmp;
             }
             case "canary":
@@ -375,10 +385,17 @@ public static partial class PixelArt
                 foreach (int x in new[] { 2, 15 }) for (int y = 6; y <= 15; y++) bmp.SetPixel(x, y, METAL[2]);
                 if (open)
                 {
-                    var inside = NewMask(18, 18); Rect(inside, 3, 6, 12, 2);
-                    for (int x = 3; x <= 14; x++) { bmp.SetPixel(x, 6, INK); bmp.SetPixel(x, 7, WOOD[1]); }
-                    var lid = NewMask(18, 18); Poly(lid, new[] { P(2, 6), P(16, 6), P(17, 2), P(4, 1) });
-                    Over(bmp, Part(lid, WOOD, 0.62));
+                    // Lid flung back behind the box, dark empty inside with a few wisps of straw.
+                    var lid = NewMask(18, 18); Poly(lid, new[] { P(3, 6), P(15, 6), P(13, 0), P(5, 0) });
+                    var back = Part(lid, WOOD, 0.35, 0.8);
+                    Over(back, bmp);
+                    bmp = back;
+                    var hole = NewMask(18, 18); Rect(hole, 4, 5, 10, 3);
+                    for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++)
+                            if (hole[x, y]) bmp.SetPixel(x, y, y == 5 ? INK : Vivid(25, 0.35, 0.06, 0.2)[y == 6 ? 1 : 3]);
+                    var straw = Vivid(48, 0.8, 0.45, 0.9);
+                    foreach (var p in new[] { new[] { 5, 6 }, new[] { 6, 5 }, new[] { 9, 6 }, new[] { 12, 5 }, new[] { 12, 6 } })
+                        bmp.SetPixel(p[0], p[1], straw[p[1] == 5 ? 4 : 2]);
                 }
                 else
                 {
