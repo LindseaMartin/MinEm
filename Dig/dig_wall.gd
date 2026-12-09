@@ -59,6 +59,11 @@ var wall_depth: int = 0
 var _cracks: Array = []
 var _layer_tex: Array = []
 var _back_tex: Texture2D
+var _tiles: Array = []         # [layer][variant] stone tiles
+var _back_tiles: Array = []
+var _fault_tiles: Array = []
+var _gas_tex: Texture2D
+var _use_tiles: bool = false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -73,6 +78,22 @@ func _ready() -> void:
 		load("res://Art/rock.png"),
 	]
 	_back_tex = load("res://Art/cavewall.png")
+	# Generated stone tiles (Tools/pixelart): 4 variants per layer, plus the
+	# back wall and overlays. Falls back to the textures above if missing.
+	_tiles = []
+	for layer in ["tan", "dark", "rock"]:
+		var variants: Array = []
+		for v in 4:
+			variants.append(Game.art("res://Art/dig/%s_%d.png" % [layer, v]))
+		_tiles.append(variants)
+	_back_tiles = []
+	for v in 4:
+		_back_tiles.append(Game.art("res://Art/dig/back_%d.png" % v))
+	_fault_tiles = []
+	for v in 3:
+		_fault_tiles.append(Game.art("res://Art/dig/fault_%d.png" % v))
+	_gas_tex = Game.art("res://Art/dig/gas.png")
+	_use_tiles = not (_tiles[0][0] == null or _tiles[2][3] == null or _back_tiles[0] == null)
 	mouse_exited.connect(_on_mouse_exited)
 
 
@@ -130,6 +151,9 @@ func generate(tier: int, depth: int = 0, special: String = "", site_trait: Strin
 	for t in treasures:
 		if t["id"] != "heart" and t["id"] != "page" and randf() < Game.GLEAM_CHANCE:
 			t["shine"] = true
+		# ...and an even rarer few are oddities: a quirky twin worth double.
+		if Game.QUIRKS.has(t["id"]) and randf() < Game.QUIRK_CHANCE:
+			t["quirk"] = true
 	# Sometimes the next page of the old journal is tucked into the rock.
 	var page := Game.next_page_for(depth)
 	if page >= 0 and randf() < 0.35:
@@ -198,7 +222,7 @@ func found_items() -> Array:
 	var out: Array = []
 	for t in treasures:
 		if t["found"]:
-			out.append({"id": t["id"], "cond": t["cond"], "shine": t.get("shine", false)})
+			out.append({"id": t["id"], "cond": t["cond"], "shine": t.get("shine", false), "quirk": t.get("quirk", false)})
 	return out
 
 
@@ -527,16 +551,22 @@ func _draw() -> void:
 	draw_set_transform(offset, 0.0, Vector2.ONE)
 
 	# Bare cave wall behind everything.
-	draw_texture_rect(_back_tex, wall_rect.grow(12.0), false, Color(0.5, 0.45, 0.45))
+	if _use_tiles:
+		draw_rect(wall_rect.grow(2.0), Color(0.1, 0.06, 0.12))
+		for y in ROWS:
+			for x in COLS:
+				draw_texture(_back_tiles[(x * 7 + y * 3) % 4], Vector2(x, y) * CELL)
+	else:
+		draw_texture_rect(_back_tex, wall_rect.grow(12.0), false, Color(0.5, 0.45, 0.45))
 
 	# Treasures (stone is drawn over the parts still buried).
 	for t in treasures:
 		var r := Rect2(Vector2(t["x"], t["y"]) * CELL, Vector2(t["w"], t["h"]) * CELL)
 		if t["found"]:
 			draw_rect(r.grow(-1.0), Color(1, 1, 0.6, 0.12))
-			Game.draw_treasure(self, t["id"], r, 0.35)
+			Game.draw_treasure(self, t["id"], r, 0.35, t.get("quirk", false))
 		else:
-			Game.draw_treasure(self, t["id"], r)
+			Game.draw_treasure(self, t["id"], r, 1.0, t.get("quirk", false))
 		if t.get("shine", false):
 			Game.draw_gleam(self, r, 0.4 if t["found"] else 1.0)
 
@@ -546,7 +576,13 @@ func _draw() -> void:
 			var th: int = thickness[y][x]
 			var cell := Vector2i(x, y)
 			var r := Rect2(Vector2(x, y) * CELL, Vector2(CELL, CELL))
-			if th > 0:
+			if th > 0 and _use_tiles:
+				draw_texture(_tiles[th - 1][(x * 5 + y * 11 + th * 3) % 4], r.position)
+				if faults.has(cell):
+					draw_texture(_fault_tiles[(x + y) % 3], r.position)
+				if th == 1 and gas.has(cell):
+					draw_texture(_gas_tex, r.position)
+			elif th > 0:
 				_rng.seed = x * 7919 + y * 104729 + th * 31
 				var shade := 0.9 + _rng.randf() * 0.2
 				draw_texture_rect(_layer_tex[th - 1], r, false, Color(shade, shade, shade))

@@ -126,6 +126,18 @@ const TRAIT_KINDS := {"gems": ["gem", "cluster", "shard", "geode"], "bones": ["f
 const GLEAM_CHANCE := 0.04
 const GLEAM_MULT := 3.0
 
+## Rare "oddity" twins of treasures, with their own name and art
+## (Art/treasures/<id>_quirky.png). Worth double, and collected separately.
+const QUIRKS := {
+	"copper": "Copper Duck", "gold": "Gold Tooth", "coin": "Pirate Doubloon", "silver": "Silver Spoon",
+	"quartz": "Crystal Wand", "lantern": "Haunted Lantern", "amethyst": "Amethyst Mushrooms",
+	"emerald": "Emerald Frog", "ruby": "Ruby Heart", "diamond": "Diamond Ring", "sapphire": "Seeing Sapphire",
+	"geode": "Geode Critter", "trilobite": "Dapper Trilobite", "idol": "Grinning Idol",
+	"cluster": "Crystal Snail", "meteorite": "Fallen Star",
+}
+const QUIRK_CHANCE := 0.05
+const QUIRK_MULT := 2.0
+
 ## Loot rarity, by a treasure's base value (gleaming ones count triple).
 const RARITIES := [
 	{"name": "Common", "color": "d8d2c8", "min": 0},
@@ -188,6 +200,9 @@ const MILESTONES := [
 	{"id": "gleam1", "name": "Something Shiny", "desc": "Find a gleaming treasure.", "stat": "gleams", "goal": 1, "reward": 100},
 	{"id": "haul1k", "name": "Big Haul", "desc": "Bring $1,000 out of a single wall.", "stat": "best_haul", "goal": 1000, "reward": 150},
 	{"id": "ng1", "name": "Second Wind", "desc": "Start a New Game+ expedition.", "stat": "ng", "goal": 1, "reward": 100},
+	{"id": "quirk1", "name": "Oddball", "desc": "Find your first oddity.", "stat": "oddities", "goal": 1, "reward": 100},
+	{"id": "quirk8", "name": "Curious Collector", "desc": "Find 8 different oddities.", "stat": "oddities", "goal": 8, "reward": 400},
+	{"id": "quirkall", "name": "Cabinet of Curiosities", "desc": "Find every oddity.", "stat": "oddities", "goal": 16, "reward": 1500},
 	{"id": "caches10", "name": "Scavenger", "desc": "Search 10 old crates.", "stat": "caches", "goal": 10, "reward": 80},
 	{"id": "pages", "name": "The Whole Story", "desc": "Find every journal page.", "stat": "pages", "goal": 8, "reward": 200},
 	{"id": "sets", "name": "Curator", "desc": "Complete every collection set.", "stat": "sets", "goal": 5, "reward": 1000},
@@ -228,6 +243,8 @@ var look: Dictionary = {}
 var hints_seen: Dictionary = {}
 ## New Game+ expeditions started (each makes treasure worth more).
 var ng_plus: int = 0
+## Oddities found: treasure id -> how many of its quirky twin.
+var quirks_found: Dictionary = {}
 const NG_VALUE_BONUS := 0.25
 
 var _fossil_tex: Texture2D
@@ -263,6 +280,7 @@ func reset() -> void:
 	look = {"name": "Prospector", "hair": 0, "skin": 0, "shirt": 0, "pants": 0, "hat": "helmet"}
 	hints_seen = {}
 	ng_plus = 0
+	quirks_found = {}
 	_reset_today()
 	contracts = []
 	_fill_contracts()
@@ -286,6 +304,7 @@ func start_new_game_plus() -> void:
 	var keep := {
 		"collection": collection, "milestones_done": milestones_done, "stats": stats,
 		"journal": journal, "look": look, "hints_seen": hints_seen, "ng": ng_plus + 1,
+		"quirks": quirks_found,
 	}
 	reset()
 	collection = keep["collection"]
@@ -295,6 +314,7 @@ func start_new_game_plus() -> void:
 	look = keep["look"]
 	hints_seen = keep["hints_seen"]
 	ng_plus = keep["ng"]
+	quirks_found = keep["quirks"]
 	stat_max("ng", ng_plus)
 	save_game()
 	changed.emit()
@@ -383,6 +403,8 @@ func item_value(item: Dictionary) -> int:
 	var base: float = float(TREASURES[item["id"]]["value"])
 	if item.get("shine", false):
 		base *= GLEAM_MULT
+	if item.get("quirk", false):
+		base *= QUIRK_MULT
 	base *= 1.0 + NG_VALUE_BONUS * ng_plus
 	return int(round(base * float(CONDITIONS[int(item["cond"])]["mult"])))
 
@@ -390,6 +412,8 @@ func rarity_of(item: Dictionary) -> int:
 	var value := float(TREASURES[item["id"]]["value"])
 	if item.get("shine", false):
 		value *= GLEAM_MULT
+	if item.get("quirk", false):
+		value *= QUIRK_MULT
 	var r := 0
 	for i in RARITIES.size():
 		if value >= float(RARITIES[i]["min"]):
@@ -404,14 +428,19 @@ func rarity_name(r: int) -> String:
 
 func item_label(item: Dictionary) -> String:
 	var title: String = TREASURES[item["id"]]["name"]
+	if item.get("quirk", false) and QUIRKS.has(item["id"]):
+		title = QUIRKS[item["id"]]
 	if item.get("shine", false):
 		title = "Gleaming " + title
 	return "%s (%s)" % [title, CONDITIONS[int(item["cond"])]["name"]]
 
 ## Puts a find in the backpack. Returns the first-discovery bonus (0 if this
 ## kind of treasure has been found before).
-func add_to_bag(id: String, cond: int, shine: bool = false) -> int:
-	bag.append({"id": id, "cond": cond, "shine": shine})
+func add_to_bag(id: String, cond: int, shine: bool = false, quirk: bool = false) -> int:
+	bag.append({"id": id, "cond": cond, "shine": shine, "quirk": quirk})
+	if quirk:
+		quirks_found[id] = int(quirks_found.get(id, 0)) + 1
+		stat_max("oddities", quirks_found.size())
 	if shine:
 		bump("gleams")
 	return _record_find(id)
@@ -841,6 +870,7 @@ func save_game() -> void:
 		"explored": _explored_for_save(),
 		"look": look, "hints_seen": hints_seen,
 		"ng_plus": ng_plus,
+		"quirks_found": quirks_found,
 		"upgrades": upgrades, "collection": collection,
 	}))
 
@@ -873,7 +903,7 @@ func load_game() -> void:
 	if typeof(saved_bag) == TYPE_ARRAY:
 		for item in saved_bag:
 			if typeof(item) == TYPE_DICTIONARY and TREASURES.has(item.get("id", "")):
-				bag.append({"id": str(item["id"]), "cond": clampi(int(item.get("cond", 0)), 0, CONDITIONS.size() - 1), "shine": bool(item.get("shine", false))})
+				bag.append({"id": str(item["id"]), "cond": clampi(int(item.get("cond", 0)), 0, CONDITIONS.size() - 1), "shine": bool(item.get("shine", false)), "quirk": bool(item.get("quirk", false))})
 	var saved_col = data.get("collection", {})
 	if typeof(saved_col) == TYPE_DICTIONARY:
 		for id in saved_col:
@@ -928,6 +958,11 @@ func load_game() -> void:
 			if saved_look.has(key):
 				look[key] = str(saved_look[key]) if key == "name" or key == "hat" else int(saved_look[key])
 	ng_plus = maxi(int(data.get("ng_plus", 0)), 0)
+	var saved_quirks = data.get("quirks_found", {})
+	if typeof(saved_quirks) == TYPE_DICTIONARY:
+		for key in saved_quirks:
+			if QUIRKS.has(str(key)):
+				quirks_found[str(key)] = int(saved_quirks[key])
 	var saved_hints = data.get("hints_seen", {})
 	if typeof(saved_hints) == TYPE_DICTIONARY:
 		for key in saved_hints:
@@ -960,7 +995,51 @@ func draw_gleam(ci: CanvasItem, rect: Rect2, alpha: float = 1.0) -> void:
 			c + Vector2(0, r), c + Vector2(-k, k), c + Vector2(-r, 0), c + Vector2(-k, -k)]), Color(1.0, 1.0, 0.85, alpha))
 
 
-func draw_treasure(ci: CanvasItem, id: String, rect: Rect2, alpha: float = 1.0) -> void:
+var _treasure_tex: Dictionary = {}   # id -> Texture2D, or null if there is no sprite
+var _art_cache: Dictionary = {}
+
+
+## Any generated art by path (e.g. "res://Art/icons/pick.png"), or null if
+## the file isn't there, so callers can fall back to code drawing.
+func art(path: String) -> Texture2D:
+	if not _art_cache.has(path):
+		_art_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _art_cache[path]
+
+
+func icon(name: String) -> Texture2D:
+	return art("res://Art/icons/%s.png" % name)
+
+
+func prop_texture(name: String) -> Texture2D:
+	return art("res://Art/props/%s.png" % name)
+
+
+## The sprite for a treasure from Art/treasures/<id>.png (or <id>_quirky.png
+## for its oddity twin), or null if none.
+## (Sprites are made by Tools/pixelart/make_treasures.ps1.)
+func treasure_texture(id: String, quirk: bool = false) -> Texture2D:
+	var key := id + ("_quirky" if quirk else "")
+	if not _treasure_tex.has(key):
+		var path := "res://Art/treasures/%s.png" % key
+		_treasure_tex[key] = load(path) if ResourceLoader.exists(path) else null
+	return _treasure_tex[key]
+
+
+func draw_treasure(ci: CanvasItem, id: String, rect: Rect2, alpha: float = 1.0, quirk: bool = false) -> void:
+	var tex := treasure_texture(id, quirk)
+	if tex == null and quirk:
+		tex = treasure_texture(id)
+	if tex != null:
+		# Fit the sprite inside rect, keeping its shape; whole-number scaling
+		# when enlarging keeps the pixels crisp.
+		var tsize := tex.get_size()
+		var s := minf(rect.size.x / tsize.x, rect.size.y / tsize.y)
+		if s >= 1.0:
+			s = floorf(s)
+		var draw_size := tsize * s
+		ci.draw_texture_rect(tex, Rect2(rect.position + (rect.size - draw_size) * 0.5, draw_size), false, Color(1, 1, 1, alpha))
+		return
 	var t: Dictionary = TREASURES[id]
 	var col := Color(str(t["color"]))
 	col.a = alpha

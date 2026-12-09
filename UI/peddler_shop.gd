@@ -83,12 +83,20 @@ func _heading(text: String) -> void:
 	_list.add_child(l)
 
 
-func _row(text: String, price_text: String, button_text: String, enabled: bool, action: Callable, icon_item: Dictionary = {}) -> void:
+func _row(text: String, price_text: String, button_text: String, enabled: bool, action: Callable, icon_item: Dictionary = {}, icon_name: String = "") -> void:
 	var row := HBoxContainer.new()
+	if icon_name != "" and Game.icon(icon_name) != null:
+		var pic := TextureRect.new()
+		pic.texture = Game.icon(icon_name)
+		pic.custom_minimum_size = Vector2(26, 26)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(pic)
 	if not icon_item.is_empty():
 		var icon = IconScript.new()
 		icon.treasure_id = icon_item["id"]
 		icon.shine = icon_item.get("shine", false)
+		icon.quirk = icon_item.get("quirk", false)
 		icon.custom_minimum_size = Vector2(26, 26)
 		row.add_child(icon)
 	var label := Label.new()
@@ -120,10 +128,10 @@ func _refresh() -> void:
 		var cost := int(round(int(Game.SUPPLIES[id]["cost"]) * BUY_MULT))
 		var have := Game.supply_count(id)
 		_row("%s  (carrying %d)" % [Game.SUPPLIES[id]["name"], have], "$%d" % cost, "Buy",
-			Game.money >= cost and have < Game.SUPPLY_MAX, _buy.bind(id))
+			Game.money >= cost and have < Game.SUPPLY_MAX, _buy.bind(id), {}, id)
 	var oil_cost := int(round(Game.OIL_REFILL_COST * BUY_MULT))
 	_row("Fill your lantern  (%d%%)" % int(round(100.0 * Game.oil / Game.oil_max())), "$%d" % oil_cost, "Fill",
-		Game.money >= oil_cost and Game.oil < Game.oil_max() - 0.5, _fill)
+		Game.money >= oil_cost and Game.oil < Game.oil_max() - 0.5, _fill, {}, "oil")
 
 	_heading("Sell your finds (Pip pays 75% of Mags' price)")
 	if Game.bag.is_empty():

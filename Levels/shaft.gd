@@ -28,6 +28,16 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var tex := Game.prop_texture("ladder" if up else "shaft")
+	if tex != null:
+		draw_texture(tex, -tex.get_size() * 0.5 + (Vector2(0, -2) if up else Vector2.ZERO))
+		if up:
+			draw_string(ThemeDB.fallback_font, Vector2(-12, -17), "LIFT" if lift else "UP", HORIZONTAL_ALIGNMENT_CENTER, 24, 5,
+				Color(0.85, 0.9, 1.0, 0.6 + 0.3 * sin(_time * 3.0)))
+		else:
+			draw_string(ThemeDB.fallback_font, Vector2(-12, -13), "DOWN", HORIZONTAL_ALIGNMENT_CENTER, 24, 5,
+				Color(1.0, 0.85, 0.6, 0.6 + 0.3 * sin(_time * 3.0)))
+		return
 	var wood := Color(0.55, 0.38, 0.2)
 	if up:
 		draw_line(Vector2(-4, 8), Vector2(-4, -12), wood, 1.5)

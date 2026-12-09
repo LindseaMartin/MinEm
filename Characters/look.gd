@@ -21,6 +21,7 @@ const HATS := [
 	{"id": "skull", "name": "Fossil helm", "unlock": "depth3"},
 	{"id": "crown", "name": "Crystal crown", "unlock": "sets"},
 	{"id": "goldhelm", "name": "Golden helmet", "unlock": "ng1"},
+	{"id": "beanie", "name": "Propeller beanie", "unlock": "quirk1"},
 ]
 
 ## The default look lives in Game.reset() (kept there to avoid a script cycle).

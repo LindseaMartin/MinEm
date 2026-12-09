@@ -11,6 +11,7 @@ var money_label: Label
 var stats_label: Label
 var place_label: Label
 var supplies_label: Label
+var _supply_counts: Dictionary = {}   # supply id -> Label (when icons exist)
 var goal_label: Label
 var goal_bar: ProgressBar
 var alert_label: Label
@@ -40,6 +41,8 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 14)
 	rows.add_child(top)
+	if Game.icon("coin") != null:
+		top.add_child(_icon(Game.icon("coin")))
 	money_label = _label(UiTheme.GOLD)
 	money_label.add_theme_font_size_override("font_size", Settings.title_size())
 	top.add_child(money_label)
@@ -51,6 +54,19 @@ func _ready() -> void:
 	supplies_label = _label(UiTheme.TEXT_DIM)
 	supplies_label.add_theme_font_size_override("font_size", Settings.small_size())
 	rows.add_child(supplies_label)
+	# With icons, show supplies as icon + count instead of words.
+	if Game.icon("prop") != null:
+		supplies_label.visible = false
+		var box := HBoxContainer.new()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_theme_constant_override("separation", 4)
+		rows.add_child(box)
+		for id in ["prop", "dynamite", "flask"]:
+			box.add_child(_icon(Game.icon(id)))
+			var count := _label(UiTheme.TEXT)
+			count.custom_minimum_size = Vector2(22, 0)
+			box.add_child(count)
+			_supply_counts[id] = count
 
 	# The next upgrade within reach: a goal to dig towards.
 	goal_label = _label(UiTheme.TEXT)
@@ -94,6 +110,15 @@ func _ready() -> void:
 	_refresh()
 
 
+func _icon(tex: Texture2D) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return r
+
+
 func _label(color: Color) -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,6 +134,8 @@ func _refresh() -> void:
 		place_label.text += "  -  Expedition %d" % (Game.ng_plus + 1)
 	supplies_label.text = "Props %d   Dynamite %d   Oil flasks %d" % [
 		Game.supply_count("prop"), Game.supply_count("dynamite"), Game.supply_count("flask")]
+	for id in _supply_counts:
+		_supply_counts[id].text = "x%d" % Game.supply_count(id)
 	_refresh_goal()
 
 

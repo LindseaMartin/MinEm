@@ -39,6 +39,8 @@ var sell_all_button: Button
 var sell_commons_button: Button
 var upgrade_list: VBoxContainer
 var collection_grid: GridContainer
+var oddity_grid: GridContainer
+var oddity_label: Label
 var collection_label: Label
 var news_label: Label
 var tip_label: Label
@@ -160,7 +162,19 @@ func _ready() -> void:
 	collection_grid = GridContainer.new()
 	collection_grid.columns = 8
 	collection_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col_scroll.add_child(collection_grid)
+	var col_box := VBoxContainer.new()
+	col_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_box.add_theme_constant_override("separation", 10)
+	col_scroll.add_child(col_box)
+	col_box.add_child(collection_grid)
+	# The cabinet of oddities: rare quirky twins of treasures.
+	oddity_label = Label.new()
+	oddity_label.add_theme_color_override("font_color", Color(1.0, 0.6, 0.95))
+	col_box.add_child(oddity_label)
+	oddity_grid = GridContainer.new()
+	oddity_grid.columns = 8
+	oddity_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_box.add_child(oddity_grid)
 
 	# --- Records
 	var rec_scroll := ScrollContainer.new()
@@ -302,6 +316,22 @@ func _tip_of_the_day() -> String:
 	return pool[absi(hash([Game.world_seed, Game.day])) % pool.size()]
 
 
+## A 32x32 slot showing a generated icon (empty if the art is missing).
+func _icon_rect(icon_name: String) -> Control:
+	var tex := Game.icon(icon_name)
+	if tex == null:
+		var spacer := Control.new()
+		spacer.custom_minimum_size = Vector2(32, 32)
+		return spacer
+	var r := TextureRect.new()
+	r.texture = tex
+	r.custom_minimum_size = Vector2(32, 32)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return r
+
+
 func _clear(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)
@@ -331,6 +361,7 @@ func refresh() -> void:
 		var icon = IconScript.new()
 		icon.treasure_id = item["id"]
 		icon.shine = item.get("shine", false)
+		icon.quirk = item.get("quirk", false)
 		icon.custom_minimum_size = Vector2(30, 30)
 		row.add_child(icon)
 		var label := Label.new()
@@ -370,6 +401,7 @@ func refresh() -> void:
 		var def: Dictionary = Game.UPGRADES[id]
 		var lvl: int = Game.level(id)
 		var row := HBoxContainer.new()
+		row.add_child(_icon_rect(id))
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation", 0)
@@ -408,6 +440,7 @@ func refresh() -> void:
 	for id in Game.SUPPLIES:
 		var def: Dictionary = Game.SUPPLIES[id]
 		var row := HBoxContainer.new()
+		row.add_child(_icon_rect(id))
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation", 0)
@@ -430,6 +463,7 @@ func refresh() -> void:
 
 	# Lamp oil refill
 	var oil_row := HBoxContainer.new()
+	oil_row.add_child(_icon_rect("oil"))
 	var oil_text := VBoxContainer.new()
 	oil_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oil_text.add_theme_constant_override("separation", 0)
@@ -521,6 +555,32 @@ func refresh() -> void:
 		sets_text += "%s %d/%d%s   " % [s["name"], have, total, " (done)" if have >= total else ""]
 	collection_label.text = "Discovered %d of %d. Each completed set adds +10%% to all sale prices (now +%d%%).\n%s" % [
 		found, listed, Game.completed_sets() * 10, sets_text]
+
+	# Oddities
+	_clear(oddity_grid)
+	oddity_label.text = "Cabinet of oddities: %d of %d found. Rare quirky twins of treasures, worth double." % [Game.quirks_found.size(), Game.QUIRKS.size()]
+	for id in Game.QUIRKS:
+		var known: bool = Game.quirks_found.has(id)
+		var cell := VBoxContainer.new()
+		cell.custom_minimum_size = Vector2(100, 0)
+		cell.add_theme_constant_override("separation", 0)
+		var icon = IconScript.new()
+		icon.treasure_id = id
+		icon.quirk = true
+		icon.known = known
+		icon.custom_minimum_size = Vector2(100, 46)
+		cell.add_child(icon)
+		var label := Label.new()
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.clip_text = true
+		if known:
+			label.text = "%s x%d" % [Game.QUIRKS[id], int(Game.quirks_found[id])]
+			label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.95))
+		else:
+			label.text = "???"
+			label.add_theme_color_override("font_color", Color(0.55, 0.55, 0.55))
+		cell.add_child(label)
+		oddity_grid.add_child(cell)
 
 	# Records
 	_clear(records_list)

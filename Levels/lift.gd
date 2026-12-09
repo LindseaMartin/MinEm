@@ -18,6 +18,12 @@ func _draw() -> void:
 	var wood := Color(0.5, 0.35, 0.18)
 	var iron := Color(0.45, 0.45, 0.5)
 	var working := Game.lift_depth() > 0
+	var tex := Game.prop_texture("lift" if working else "lift_broken")
+	if tex != null:
+		draw_texture(tex, -tex.get_size() * 0.5 + Vector2(0, -8))
+		draw_string(ThemeDB.fallback_font, Vector2(-12, -30), "LIFT", HORIZONTAL_ALIGNMENT_CENTER, 24, 5,
+			Color(0.9, 0.85, 0.6) if working else Color(0.6, 0.5, 0.5))
+		return
 	# Frame and pulley
 	draw_line(Vector2(-8, 8), Vector2(-8, -16), wood, 2.0)
 	draw_line(Vector2(8, 8), Vector2(8, -16), wood, 2.0)

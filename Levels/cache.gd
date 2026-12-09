@@ -35,6 +35,10 @@ func open() -> String:
 
 
 func _draw() -> void:
+	var tex := Game.prop_texture("crate_open" if opened else "crate")
+	if tex != null:
+		draw_texture(tex, -tex.get_size() * 0.5 + Vector2(0, -2))
+		return
 	var wood := Color(0.5, 0.34, 0.18)
 	draw_rect(Rect2(-7, -4, 14, 10), wood)
 	draw_rect(Rect2(-7, -4, 14, 10), wood.darkened(0.45), false, 1.0)

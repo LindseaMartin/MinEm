@@ -4,6 +4,7 @@ extends Control
 var treasure_id: String = ""
 var known: bool = true
 var shine: bool = false   # gleaming variant: draw sparkles on top
+var quirk: bool = false   # oddity twin: use its quirky art
 
 
 func _ready() -> void:
@@ -18,6 +19,6 @@ func _draw() -> void:
 	var def: Dictionary = Game.TREASURES[treasure_id]
 	var cell := minf(size.x / float(def["w"]), size.y / float(def["h"]))
 	var sz := Vector2(float(def["w"]), float(def["h"])) * cell
-	Game.draw_treasure(self, treasure_id, Rect2((size - sz) * 0.5, sz))
+	Game.draw_treasure(self, treasure_id, Rect2((size - sz) * 0.5, sz), 1.0, quirk)
 	if shine:
 		Game.draw_gleam(self, Rect2((size - sz) * 0.5, sz))

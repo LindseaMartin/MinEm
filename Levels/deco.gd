@@ -41,6 +41,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var variant := int(absf(position.x * 0.37 + position.y * 0.61)) % 2
+	var sprite := "timber" if kind == "timber" else "%s_%d" % [kind, variant]
+	var tex := Game.prop_texture(sprite)
+	if tex != null:
+		var offset := {"timber": Vector2(0, -6), "crystal": Vector2(0, -4)}.get(kind, Vector2.ZERO)
+		var pulse := 1.0 if kind == "timber" else 0.85 + 0.15 * sin(_time * (1.5 if kind == "crystal" else 3.5))
+		draw_texture(tex, -tex.get_size() * 0.5 + offset, Color(1, 1, 1, pulse))
+		return
 	match kind:
 		"timber":
 			var wood := Color(0.42, 0.3, 0.18)

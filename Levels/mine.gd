@@ -823,7 +823,7 @@ func _on_dig_finished(found: Array, dig, spot) -> void:
 		elif item["id"] == "heart":
 			heart_reward = Game.claim_heart(item["cond"])
 		else:
-			var bonus: int = Game.add_to_bag(item["id"], item["cond"], item.get("shine", false))
+			var bonus: int = Game.add_to_bag(item["id"], item["cond"], item.get("shine", false), item.get("quirk", false))
 			Game.note_find(item)
 			if bonus > 0:
 				hud.toast("New discovery: %s! Bonus $%d" % [Game.TREASURES[item["id"]]["name"], bonus], Color(1.0, 0.9, 0.4))

@@ -132,6 +132,7 @@ func _ready() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(_select_tool.bind(id))
+		b.icon = Game.icon({"pick": "pick", "hammer": "hammer", "scan": "detector"}[id])
 		tools.add_child(b)
 		tool_buttons[id] = b
 
@@ -140,6 +141,7 @@ func _ready() -> void:
 	prop_button.focus_mode = Control.FOCUS_NONE
 	prop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prop_button.pressed.connect(wall.shore_up)
+	prop_button.icon = Game.icon("prop")
 	extras.add_child(prop_button)
 	var boom := Button.new()
 	boom.toggle_mode = true
@@ -147,6 +149,7 @@ func _ready() -> void:
 	boom.focus_mode = Control.FOCUS_NONE
 	boom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	boom.pressed.connect(_select_tool.bind("dynamite"))
+	boom.icon = Game.icon("dynamite")
 	extras.add_child(boom)
 	tool_buttons["dynamite"] = boom
 
@@ -274,6 +277,7 @@ func _on_found(t: Dictionary) -> void:
 	var icon = IconScript.new()
 	icon.treasure_id = t["id"]
 	icon.shine = t.get("shine", false)
+	icon.quirk = t.get("quirk", false)
 	icon.custom_minimum_size = Vector2(24, 24)
 	row.add_child(icon)
 	var label := Label.new()
@@ -292,6 +296,12 @@ func _on_found(t: Dictionary) -> void:
 		Sfx.play("sparkle", 1.0 + 0.1 * r, -10.0)
 	if r >= 4:
 		Sfx.play("fanfare", 1.1)
+	if t.get("quirk", false):
+		# A rare oddity: make a fuss.
+		var first: bool = not Game.quirks_found.has(t["id"])
+		_float(_treasure_center(t) + Vector2(0, -44), "Oddity!", Color(1.0, 0.55, 0.95))
+		Sfx.play("fanfare", 1.3)
+		_say("A rare oddity: the %s!%s" % [Game.QUIRKS[t["id"]], " A new one for your cabinet." if first else ""])
 	_hitstop(0.05 + 0.03 * r)
 	_refresh()
 
@@ -432,6 +442,7 @@ func _show_tally() -> void:
 			var icon = IconScript.new()
 			icon.treasure_id = t["id"]
 			icon.shine = t.get("shine", false)
+			icon.quirk = t.get("quirk", false)
 			icon.custom_minimum_size = Vector2(28, 28)
 			row.add_child(icon)
 		var name_label := Label.new()

@@ -41,6 +41,11 @@ func collect() -> String:
 
 func _draw() -> void:
 	var glint := 0.6 + 0.4 * sin(_time * 4.0)
+	var tex := Game.prop_texture("pickup_" + kind)
+	if tex != null:
+		draw_texture(tex, -tex.get_size() * 0.5 + Vector2(0, -1))
+		draw_rect(Rect2(4, -6, 1, 1), Color(1, 1, 0.85, glint))
+		return
 	draw_circle(Vector2(0, 2), 4.0, Color(0.3, 0.22, 0.14, 0.8))  # dug soil
 	match kind:
 		"oil":

@@ -11,7 +11,7 @@ func _process(delta: float) -> void:
 	var f = get_parent().get("facing")
 	if f != null:
 		scale.x = -1.0 if float(f) < 0.0 else 1.0
-	if hat_id == "crown" or hat_id == "helmet" or hat_id == "goldhelm":
+	if hat_id == "crown" or hat_id == "helmet" or hat_id == "goldhelm" or hat_id == "beanie":
 		queue_redraw()
 
 
@@ -55,6 +55,16 @@ func _draw() -> void:
 			draw_rect(Rect2(2, -12, 2, 2), Color(0.2, 0.15, 0.12))
 			draw_line(Vector2(-6, -8), Vector2(-8, -5), bone.darkened(0.2), 1.0)
 			draw_line(Vector2(6, -8), Vector2(8, -5), bone.darkened(0.2), 1.0)
+		"beanie":
+			var red := Color(0.85, 0.2, 0.2)
+			var blue := Color(0.2, 0.45, 0.9)
+			var yellow := Color(1.0, 0.85, 0.2)
+			draw_colored_polygon(PackedVector2Array([Vector2(-6, -9), Vector2(-5, -12), Vector2(-2, -14), Vector2(2, -14), Vector2(5, -12), Vector2(6, -9)]), red)
+			draw_colored_polygon(PackedVector2Array([Vector2(-2, -14), Vector2(2, -14), Vector2(1, -9), Vector2(-1, -9)]), blue)
+			draw_rect(Rect2(-6, -9.5, 12, 1.5), yellow)
+			draw_line(Vector2(0, -14), Vector2(0, -16), Color(0.3, 0.3, 0.3), 1.0)
+			var spin := absf(cos(_time * 18.0)) * 5.0
+			draw_line(Vector2(-spin, -16.5), Vector2(spin, -16.5), yellow, 1.5)
 		"goldhelm":
 			var gold := Color(1.0, 0.82, 0.3)
 			draw_colored_polygon(PackedVector2Array([Vector2(-6, -8), Vector2(-5, -12), Vector2(-2, -14), Vector2(2, -14), Vector2(5, -12), Vector2(6, -8)]), gold)
