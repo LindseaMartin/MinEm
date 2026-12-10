@@ -9,7 +9,8 @@ const SKIN := ["e8d4b2", "f3d9c4", "d9a877", "b07a4f", "8a5a3b", "5e3b28"]
 const SHIRT := ["c43c3c", "3c6ec4", "3e9b55", "d9a42e", "7a4db3", "4a4a52", "e8e4dc", "d06a2e"]
 const PANTS := ["65659b", "4a3a2a", "2e2e36", "6e7a4a", "3d5a8a", "8a6a4a"]
 
-## Hats are drawn in code (Characters/hat.gd). "unlock" is a milestone id
+## Hats are sprites in Art/hats/<id>.png (Tools/pixelart/Hats.cs), worn by
+## Characters/hat.gd. "unlock" is a milestone id
 ## from Game.MILESTONES, or "" if it is available from the start.
 const HATS := [
 	{"id": "none", "name": "No hat", "unlock": ""},

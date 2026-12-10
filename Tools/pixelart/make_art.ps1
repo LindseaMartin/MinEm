@@ -3,13 +3,14 @@
 #   Art/dig/                                   dig wall stone, back wall, fault and gas overlays
 #   Art/icons/<id>.png                         tool, supply and upgrade icons
 #   Art/props/<id>.png                         mine objects (crate, shaft, lift, tent...)
+#   Art/hats/<id>.png                          hats the player wears (drawn by Characters/hat.gd)
 # Run from anywhere (Windows PowerShell):  .\Tools\pixelart\make_art.ps1
 # Optional: -Preview <path.png> also saves zoomed contact sheets next to that path.
-# Recipes: Treasures.cs, Quirky.cs, Props.cs; shared helpers in PixelArt.cs and Styles.cs.
+# Recipes: Treasures.cs, Quirky.cs, Props.cs, Hats.cs; shared helpers in PixelArt.cs and Styles.cs.
 param([string]$Preview = "")
 
 $here = $PSScriptRoot
-$sources = "PixelArt.cs", "Treasures.cs", "Styles.cs", "Quirky.cs", "Props.cs" | ForEach-Object { Join-Path $here $_ }
+$sources = "PixelArt.cs", "Treasures.cs", "Styles.cs", "Quirky.cs", "Props.cs", "Hats.cs" | ForEach-Object { Join-Path $here $_ }
 Add-Type -Path $sources -ReferencedAssemblies System.Drawing
 $art = Join-Path $here "..\..\Art"
 $png = [System.Drawing.Imaging.ImageFormat]::Png
@@ -47,8 +48,13 @@ Save-All "icons" $icons
 $props = @([PixelArt]::PropIds() | ForEach-Object { ,@($_, [PixelArt]::Prop($_)) })
 Save-All "props" $props
 
-"Wrote $($treasures.Count + $quirky.Count) treasures, $($dig.Count) dig tiles, $($icons.Count) icons, $($props.Count) props"
+# Hats
+$hats = @([PixelArt]::HatIds() | ForEach-Object { ,@($_, [PixelArt]::Hat($_)) })
+Save-All "hats" $hats
+
+"Wrote $($treasures.Count + $quirky.Count) treasures, $($dig.Count) dig tiles, $($icons.Count) icons, $($props.Count) props, $($hats.Count) hats"
 
 Save-Sheet $dig "dig" 4
 Save-Sheet $icons "icons" 6
 Save-Sheet $props "props" 5
+Save-Sheet $hats "hats" 8
