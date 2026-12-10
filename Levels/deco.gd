@@ -45,7 +45,7 @@ func _draw() -> void:
 	var sprite := "timber" if kind == "timber" else "%s_%d" % [kind, variant]
 	var tex := Game.prop_texture(sprite)
 	if tex != null:
-		var offset := {"timber": Vector2(0, -6), "crystal": Vector2(0, -4)}.get(kind, Vector2.ZERO)
+		var offset: Vector2 = {"timber": Vector2(0, -6), "crystal": Vector2(0, -4)}.get(kind, Vector2.ZERO)
 		var pulse := 1.0 if kind == "timber" else 0.85 + 0.15 * sin(_time * (1.5 if kind == "crystal" else 3.5))
 		draw_texture(tex, -tex.get_size() * 0.5 + offset, Color(1, 1, 1, pulse))
 		return
